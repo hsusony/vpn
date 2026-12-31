@@ -1,30 +1,51 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:vpn/main.dart';
+import 'package:vpn/src/providers/vpn_provider.dart';
+
+const _hint = 'Tap Settings ⚙️ to add VPN Config first';
+const _config = '[Interface]\nPrivateKey = test-key';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('starts disconnected and asks for a config', (tester) async {
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('DISCONNECTED'), findsOneWidget);
+    expect(find.text(_hint), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('connecting without a config shows an error', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.byIcon(Icons.power_settings_new));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('ERROR'), findsOneWidget);
+    expect(find.text('No Config Found'), findsOneWidget);
+  });
+
+  testWidgets('saving a config in settings removes the hint', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), _config);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_hint), findsNothing);
+  });
+
+  test('the saved config is not stored as plain text', () async {
+    final provider = VpnProvider();
+    await provider.saveConfig(_config);
+
+    final stored = (await SharedPreferences.getInstance()).getString('vpn_config');
+    expect(stored, isNotNull);
+    expect(stored, isNot(contains('PrivateKey')));
+    expect(provider.hasConfig, isTrue);
   });
 }
