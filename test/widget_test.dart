@@ -48,4 +48,28 @@ void main() {
     expect(stored, isNot(contains('PrivateKey')));
     expect(provider.hasConfig, isTrue);
   });
+
+  test('the saved config is restored after a restart', () async {
+    await VpnProvider().saveConfig(_config);
+
+    final restarted = VpnProvider();
+    await restarted.loaded;
+    expect(restarted.config, _config);
+  });
+
+  test('an unreadable config counts as missing', () async {
+    SharedPreferences.setMockInitialValues({'vpn_config': 'bm90LXJlYWRhYmxl'});
+
+    final provider = VpnProvider();
+    await provider.loaded;
+    expect(provider.hasConfig, isFalse);
+  });
+
+  test('an old plain text config still loads', () async {
+    SharedPreferences.setMockInitialValues({'vpn_config': _config});
+
+    final provider = VpnProvider();
+    await provider.loaded;
+    expect(provider.config, _config);
+  });
 }

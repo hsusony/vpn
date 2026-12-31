@@ -16,28 +16,43 @@ class VpnProvider with ChangeNotifier {
   // Store config
   String? _config;
 
+  @visibleForTesting
+  String? get config => _config;
+
+  /// Completes when the saved config has been read.
+  late final Future<void> loaded;
+
   // Encryption keys
   // Note: key length must be 32 chars for AES-256
   final _key = enc.Key.fromUtf8('MySecretKeyForVPNEncryption1234!');
-  final _iv = enc.IV.fromLength(16);
   late final enc.Encrypter _encrypter;
 
   VpnProvider() {
     _encrypter = enc.Encrypter(enc.AES(_key));
-    _loadConfig();
+    loaded = _loadConfig();
   }
 
   Future<void> _loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
-    final encryptedString = prefs.getString('vpn_config');
-    
-    if (encryptedString != null && encryptedString.isNotEmpty) {
-      try {
-        _config = _encrypter.decrypt64(encryptedString, iv: _iv);
-      } catch (e) {
-        // Fallback for old plaintext config
-        _config = encryptedString;
-      }
+    final stored = prefs.getString('vpn_config');
+
+    // A config saved while this was loading is newer
+    if (stored == null || stored.isEmpty || _config != null) return;
+
+    _config = _decode(stored);
+    notifyListeners();
+  }
+
+  // Stored as "<iv>:<encrypted config>", both in base64
+  String? _decode(String stored) {
+    if (stored.contains('[Interface]')) return stored; // Old plaintext config
+
+    try {
+      final parts = stored.split(':');
+      return _encrypter.decrypt64(parts[1], iv: enc.IV.fromBase64(parts[0]));
+    } catch (e) {
+      // Older versions did not save the IV, so their configs can't be read
+      return null;
     }
   }
 
@@ -45,8 +60,9 @@ class VpnProvider with ChangeNotifier {
     _config = config;
     final prefs = await SharedPreferences.getInstance();
     
-    final encrypted = _encrypter.encrypt(config, iv: _iv);
-    await prefs.setString('vpn_config', encrypted.base64);
+    final iv = enc.IV.fromSecureRandom(16);
+    final encrypted = _encrypter.encrypt(config, iv: iv);
+    await prefs.setString('vpn_config', '${iv.base64}:${encrypted.base64}');
     notifyListeners();
   }
 
