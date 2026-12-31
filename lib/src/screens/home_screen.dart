@@ -52,8 +52,9 @@ class HomeScreen extends StatelessWidget {
     final isDisconnecting = status.state == VpnConnectionState.disconnecting;
 
     Color primaryColor = isConnected ? Colors.greenAccent : Colors.grey;
-    if (status.state == VpnConnectionState.error)
+    if (status.state == VpnConnectionState.error) {
       primaryColor = Colors.redAccent;
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF1E1E1E),
@@ -131,7 +132,7 @@ class HomeScreen extends StatelessWidget {
                   border: Border.all(color: primaryColor, width: 4),
                   boxShadow: [
                     BoxShadow(
-                      color: primaryColor.withOpacity(0.3),
+                      color: primaryColor.withValues(alpha: 0.3),
                       blurRadius: isConnected ? 30 : 10,
                       spreadRadius: isConnected ? 10 : 2,
                     ),
