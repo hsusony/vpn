@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
-import '../models/vpn_status.dart';
 
 class VpnService {
   final String _tunnelName = 'flutter_vpn';
@@ -86,7 +85,7 @@ class VpnService {
     // تشغيل WireGuard كـ Admin بطريقة بسيطة
     final escapedPath = confPath.replaceAll('\\', '\\\\');
     
-    final result = await Process.run(
+    await Process.run(
       'powershell',
       [
         '-Command',

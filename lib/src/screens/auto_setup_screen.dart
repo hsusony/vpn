@@ -50,6 +50,7 @@ class _AutoSetupScreenState extends State<AutoSetupScreen> {
 
       if (!mounted) return;
       await Provider.of<VpnProvider>(context, listen: false).saveConfig(config);
+      if (!mounted) return;
 
       _addLog("Done! You can now go back and connect.");
 
